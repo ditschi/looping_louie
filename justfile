@@ -297,7 +297,7 @@ code-health *args:
 
 # Code health delta of both components, exit 1 if anything got worse: working tree vs HEAD; e.g. --staged, --base origin/main
 code-health-delta *args:
-    {{aihealth}} delta {{health_components}} --config .aihealth.toml {{args}}
+    @{{aihealth}} delta {{health_components}} --config .aihealth.toml {{args}}
 
 # Hardware checks: ERC and DRC (with schematic parity) of both boards
 hw-check: (erc "main-board") (drc "main-board") (erc "charger-board") (drc "charger-board")

@@ -11,8 +11,8 @@ density_loc = 100000        # large files are not relieved through finding densi
 [delta]
 tolerance = 0.0
 
-# Rust files (firmware): CodeScene's file size limit is 1000. "*.rs" matches in every scan path
-# (paths are relative to the scanned folder and also match at any directory boundary).
+# Rust files (firmware): CodeScene's file size limit is 1000. Override paths are relative to the scan root (scan)
+# or the repo root (delta) and also match at any directory boundary, so "*.rs" matches either way.
 [[overrides]]
 paths = ["*.rs"]
 thresholds = { large_file = 1000 }

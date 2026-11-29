@@ -26,7 +26,8 @@ Not scored:
   ([software-concept.md](software-concept.md)) that will not reuse this code. Moving the JS into a `.js` file
   would make it scoreable, but then it would have to be refactored to 10 (about 180 findings in the own
   prototype measurement), which is effort without benefit for code that is replaced. The real UI is written as
-  `.js`/`.ts` modules from the start and becomes a third component with its own config.
+  `.js`/`.ts` modules from the start and becomes a third component (with an `[[overrides]]` entry if it needs
+  its own limits).
   `web/prototype/` is outdated (README).
 - KiCad projects, libraries, OpenSCAD, datasheets, docs: data, not code. Hardware gets its own checks
   (see 6, options).
@@ -80,8 +81,8 @@ thresholds = { large_file = 1000 }
 ```
 
 Formula and weights: ai-health's (`src/aihealth/scoring.py`), unchanged. The Rust limit is an `[[overrides]]`
-on `*.rs` (ai-health v0.5.0+), not a path: override paths are relative to the scanned folder, and `*.rs` matches
-in every scan path.
+on `*.rs` (ai-health v0.5.0+), not a path: override paths are relative to the scan root (`scan`) or the repo root
+(`delta`), and `*.rs` matches either way.
 
 Primitive Obsession is off in test code (owner decision Q18.1) via a separate config with
 `[weights] primitive_obsession = 0`. Not needed here: the only tests are the two untyped router test scripts, where
@@ -104,9 +105,10 @@ just lint                        # all pre-commit hooks on all files
 ```
 
 Every recipe passes `--config .aihealth.toml` explicitly: `aihealth scan <dir>` would otherwise look for
-`<dir>/.aihealth.toml`, find none and silently use the defaults (for `delta` the root config is the default
-anyway). With `--format json` the recipe returns one document per component on
-stdout (the component name goes to stderr). Runtime: about 1.3 s for both components (uv cache warm).
+`<dir>/.aihealth.toml`, find none and silently use the defaults; for `delta` the root config is the default, and
+the explicit `--config` turns a missing file into an error instead of a silent fallback. With `--format json`,
+`just code-health` returns one document per component on stdout (the component name goes to stderr),
+`just code-health-delta` one document. Runtime: about 1.3 s for both components (uv cache warm).
 
 Own logic beyond calling ai-health (owner principle: only where nothing else works, as thin as possible):
 
@@ -122,8 +124,8 @@ once with fixed UUIDs and its board relinked; ERC/DRC with schematic parity stay
 - Local: `aihealth delta --staged` over both components (exit 1 on any degradation; new files must be free of
   smells), run by pre-commit (Q14) together with ruff, the suppression check and, for firmware changes,
   `just fw-lint` (clippy with `-D warnings`, a few seconds once the target directory is built).
-- CI: none exists. If added (checkout with `fetch-depth: 0`): `aihealth delta --base "$(git merge-base
-  origin/main HEAD)" --head HEAD` as gate, plus the component scores of merge base and head side by side
+- CI: none exists. If added (checkout with `fetch-depth: 0`): `aihealth delta firmware/louie-fw hardware/scripts
+  --base "$(git merge-base origin/main HEAD)" --head HEAD` as gate, plus the component scores of merge base and head side by side
   (Q6; `aihealth scan` of both revisions), and `aihealth scan` as report.
 - Ratchet: the delta gate is the ratchet (tolerance 0), no baseline file.
 - Suppressions: per file only, sparingly, always as `# aihealth: disable=<smell> -- <reason>` (`//` in Rust).
