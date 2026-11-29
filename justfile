@@ -281,8 +281,8 @@ fw-monitor port="":
 fw-ports:
     @ls -l /dev/serial/by-id/ 2>/dev/null | grep -E "1a86|Espressif|303a" || echo "no dev board found (USB cable, dialout group?)"
 
-# Code health (docs/code-health.md): ai-health per component, each with its own config. Pinned to the commit
-# behind v0.7.2 (a commit pin comes from the uv cache, offline too; a tag would be resolved over the network).
+# Code health (docs/code-health.md): ai-health with one config (.aihealth.toml), scored per component. Pinned to the
+# commit behind v0.7.2 (a commit pin comes from the uv cache, offline too; a tag would be resolved over the network).
 aihealth := "uvx -q --from git+https://github.com/epatel/ai-health@1c233dd5bed0fd26c6ab0c8b8eecd34c23f247b7 aihealth"
 health_components := "firmware/louie-fw hardware/scripts"
 
@@ -292,24 +292,12 @@ code-health *args:
     #!/usr/bin/env bash
     set -uo pipefail
     rc=0
-    for c in {{health_components}}; do echo "== $c" >&2; {{aihealth}} scan "$c" --config "$c/.aihealth.toml" {{args}} || rc=1; done
+    for c in {{health_components}}; do echo "== $c" >&2; {{aihealth}} scan "$c" --config .aihealth.toml {{args}} || rc=1; done
     exit $rc
 
-# Code health delta per component, exit 1 if anything got worse: working tree vs HEAD; e.g. --staged, --base origin/main
+# Code health delta of both components, exit 1 if anything got worse: working tree vs HEAD; e.g. --staged, --base origin/main
 code-health-delta *args:
-    #!/usr/bin/env bash
-    set -uo pipefail
-    rc=0
-    for c in {{health_components}}; do {{aihealth}} delta "$c" --config "$c/.aihealth.toml" {{args}} || rc=1; done
-    exit $rc
-
-# Check that the component configs share the profile (they may differ only in large_file)
-code-health-config:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    profile() { grep -v -e '^large_file' -e '^# ai-health config, component' "$1/.aihealth.toml"; }
-    set -- {{health_components}}
-    diff <(profile "$1") <(profile "$2") || { echo "code-health configs differ beyond large_file"; exit 1; }
+    {{aihealth}} delta {{health_components}} --config .aihealth.toml {{args}}
 
 # Hardware checks: ERC and DRC (with schematic parity) of both boards
 hw-check: (erc "main-board") (drc "main-board") (erc "charger-board") (drc "charger-board")

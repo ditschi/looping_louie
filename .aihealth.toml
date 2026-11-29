@@ -1,0 +1,18 @@
+# ai-health config (docs/code-health.md), profile "strict"; scored per component: firmware/louie-fw, hardware/scripts.
+[thresholds]
+large_file = 600            # code lines per file (CodeScene: Python 600, Rust 1000 below)
+primitive_obsession = 0.3
+
+[score]
+decay = 8                   # stricter than the default 15
+symbol_cap = 4
+density_loc = 100000        # large files are not relieved through finding density
+
+[delta]
+tolerance = 0.0
+
+# Rust files (firmware): CodeScene's file size limit is 1000. "*.rs" matches in every scan path
+# (paths are relative to the scanned folder and also match at any directory boundary).
+[[overrides]]
+paths = ["*.rs"]
+thresholds = { large_file = 1000 }
