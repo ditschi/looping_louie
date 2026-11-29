@@ -37,11 +37,11 @@ Not scored:
 
 | Component | Score | Linter (no structural gating) |
 |---|---|---|
-| Firmware | ai-health v0.4.0 (tree-sitter 0.26, language pack 1.25) | clippy (`just fw-lint`, target `riscv32imac-esp-espidf` from `.cargo/config.toml`, nightly-2026-09-15) with embedded lints in `Cargo.toml` `[lints.clippy]`: `undocumented_unsafe_blocks`, `multiple_unsafe_ops_per_block`, `large_stack_arrays`, `large_stack_frames`, `mem_forget`; rustfmt |
-| Python | ai-health v0.4.0 | ruff (lint and format, as in the other Python repos), without structural rules |
+| Firmware | ai-health v0.7.2 (tree-sitter 0.26, language pack 1.25) | clippy (`just fw-lint`, target `riscv32imac-esp-espidf` from `.cargo/config.toml`, nightly-2026-09-15) with embedded lints in `Cargo.toml` `[lints.clippy]`: `undocumented_unsafe_blocks`, `multiple_unsafe_ops_per_block`, `large_stack_arrays`, `large_stack_frames`, `mem_forget`; rustfmt |
+| Python | ai-health v0.7.2 | ruff (lint and format, as in the other Python repos), without structural rules |
 
-ai-health runs via `uvx --from git+https://github.com/epatel/ai-health@033d1867fe514867d944d9387ee72db0188eed47
-aihealth` (the commit behind v0.4.0): no venv in the repo, the pin lives in one justfile variable. A commit pin
+ai-health runs via `uvx --from git+https://github.com/epatel/ai-health@1c233dd5bed0fd26c6ab0c8b8eecd34c23f247b7
+aihealth` (the commit behind v0.7.2): no venv in the repo, the pin lives in one justfile variable. A commit pin
 is served from the uv cache (about 0.2 s for uvx to start, offline too); a tag pin resolves over the network on
 every call (about 1.6 s). One source per smell: structure comes from ai-health alone, so clippy's structural lints
 (`cognitive_complexity`, `too_many_lines`, `too_many_arguments`, `excessive_nesting`) and ruff's (`C901`,

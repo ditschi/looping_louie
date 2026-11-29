@@ -282,8 +282,8 @@ fw-ports:
     @ls -l /dev/serial/by-id/ 2>/dev/null | grep -E "1a86|Espressif|303a" || echo "no dev board found (USB cable, dialout group?)"
 
 # Code health (docs/code-health.md): ai-health per component, each with its own config. Pinned to the commit
-# behind v0.4.0 (a commit pin comes from the uv cache, offline too; a tag would be resolved over the network).
-aihealth := "uvx -q --from git+https://github.com/epatel/ai-health@033d1867fe514867d944d9387ee72db0188eed47 aihealth"
+# behind v0.7.2 (a commit pin comes from the uv cache, offline too; a tag would be resolved over the network).
+aihealth := "uvx -q --from git+https://github.com/epatel/ai-health@1c233dd5bed0fd26c6ab0c8b8eecd34c23f247b7 aihealth"
 health_components := "firmware/louie-fw hardware/scripts"
 
 # Code health scan per component (firmware, Python scripts); e.g. -v, --format markdown, --format json
