@@ -11,13 +11,13 @@ review stay necessary.
 
 ### 1. Scope
 
-Scored separately per component, each with its own config; the goal applies per component. There is no overall
-score: the components use different file-size limits, and a mean would offset a weak part against a strong one.
+Scored separately per component with one config (`.aihealth.toml` in the repo root); the goal applies per
+component. There is no overall score: a mean would offset a weak part against a strong one.
 
-| Component | Path | Config |
-|---|---|---|
-| Firmware (Rust, std on ESP-IDF) | `firmware/louie-fw/` | `firmware/louie-fw/.aihealth.toml` |
-| Python scripts (generators, router, routing score) | `hardware/scripts/` | `hardware/scripts/.aihealth.toml` |
+| Component | Path |
+|---|---|
+| Firmware (Rust, std on ESP-IDF) | `firmware/louie-fw/` |
+| Python scripts (generators, router, routing score) | `hardware/scripts/` |
 
 Not scored:
 
@@ -26,7 +26,8 @@ Not scored:
   ([software-concept.md](software-concept.md)) that will not reuse this code. Moving the JS into a `.js` file
   would make it scoreable, but then it would have to be refactored to 10 (about 180 findings in the own
   prototype measurement), which is effort without benefit for code that is replaced. The real UI is written as
-  `.js`/`.ts` modules from the start and becomes a third component with its own config.
+  `.js`/`.ts` modules from the start and becomes a third component (with an `[[overrides]]` entry if it needs
+  its own limits).
   `web/prototype/` is outdated (README).
 - KiCad projects, libraries, OpenSCAD, datasheets, docs: data, not code. Hardware gets its own checks
   (see 6, options).
@@ -37,11 +38,11 @@ Not scored:
 
 | Component | Score | Linter (no structural gating) |
 |---|---|---|
-| Firmware | ai-health v0.4.0 (tree-sitter 0.26, language pack 1.25) | clippy (`just fw-lint`, target `riscv32imac-esp-espidf` from `.cargo/config.toml`, nightly-2026-09-15) with embedded lints in `Cargo.toml` `[lints.clippy]`: `undocumented_unsafe_blocks`, `multiple_unsafe_ops_per_block`, `large_stack_arrays`, `large_stack_frames`, `mem_forget`; rustfmt |
-| Python | ai-health v0.4.0 | ruff (lint and format, as in the other Python repos), without structural rules |
+| Firmware | ai-health v0.7.2 (tree-sitter 0.26, language pack 1.25) | clippy (`just fw-lint`, target `riscv32imac-esp-espidf` from `.cargo/config.toml`, nightly-2026-09-15) with embedded lints in `Cargo.toml` `[lints.clippy]`: `undocumented_unsafe_blocks`, `multiple_unsafe_ops_per_block`, `large_stack_arrays`, `large_stack_frames`, `mem_forget`; rustfmt |
+| Python | ai-health v0.7.2 | ruff (lint and format, as in the other Python repos), without structural rules |
 
-ai-health runs via `uvx --from git+https://github.com/epatel/ai-health@033d1867fe514867d944d9387ee72db0188eed47
-aihealth` (the commit behind v0.4.0): no venv in the repo, the pin lives in one justfile variable. A commit pin
+ai-health runs via `uvx --from git+https://github.com/epatel/ai-health@1c233dd5bed0fd26c6ab0c8b8eecd34c23f247b7
+aihealth` (the commit behind v0.7.2): no venv in the repo, the pin lives in one justfile variable. A commit pin
 is served from the uv cache (about 0.2 s for uvx to start, offline too); a tag pin resolves over the network on
 every call (about 1.6 s). One source per smell: structure comes from ai-health alone, so clippy's structural lints
 (`cognitive_complexity`, `too_many_lines`, `too_many_arguments`, `excessive_nesting`) and ruff's (`C901`,
@@ -66,7 +67,7 @@ owner, Q15):
 
 ```toml
 [thresholds]
-large_file = 600            # Python; 1000 in the firmware config
+large_file = 600            # Python
 primitive_obsession = 0.3
 [score]
 decay = 8                   # stricter than the default 15
@@ -74,11 +75,14 @@ symbol_cap = 4
 density_loc = 100000        # large files are not relieved through finding density
 [delta]
 tolerance = 0.0
+[[overrides]]               # Rust: CodeScene's file limit is 1000
+paths = ["*.rs"]
+thresholds = { large_file = 1000 }
 ```
 
-Formula and weights: ai-health's (`src/aihealth/scoring.py`), unchanged. The two configs differ only in
-`large_file`; `just code-health-config` checks that the rest is identical, so the profile changes in one
-step for both.
+Formula and weights: ai-health's (`src/aihealth/scoring.py`), unchanged. The Rust limit is an `[[overrides]]`
+on `*.rs` (ai-health v0.5.0+), not a path: override paths are relative to the scan root (`scan`) or the repo root
+(`delta`), and `*.rs` matches either way.
 
 Primitive Obsession is off in test code (owner decision Q18.1) via a separate config with
 `[weights] primitive_obsession = 0`. Not needed here: the only tests are the two untyped router test scripts, where
@@ -100,17 +104,16 @@ just generate                    # regenerate symbols, footprints, schematics (p
 just lint                        # all pre-commit hooks on all files
 ```
 
-Every recipe passes `--config <component config>` explicitly. `aihealth delta` would otherwise read the config at
-the repository root (there is none, so it would silently use the defaults); for `scan` it turns a missing file
-into an error instead of a silent fallback. With `--format json` the recipe returns one document per component on
-stdout (the component name goes to stderr). Runtime: about 1.3 s for both components (uv cache warm).
+Every recipe passes `--config .aihealth.toml` explicitly: `aihealth scan <dir>` would otherwise look for
+`<dir>/.aihealth.toml`, find none and silently use the defaults; for `delta` the root config is the default, and
+the explicit `--config` turns a missing file into an error instead of a silent fallback. With `--format json`,
+`just code-health` returns one document per component on stdout (the component name goes to stderr),
+`just code-health-delta` one document. Runtime: about 1.3 s for both components (uv cache warm).
 
 Own logic beyond calling ai-health (owner principle: only where nothing else works, as thin as possible):
 
-- the loop over the two components in `just code-health` / `code-health-delta`: one call per component, because
-  each has its own config; no output processing
-- `just code-health-config`: a three-line diff of the two configs, because ai-health has no include and the profile
-  must change in one place for both
+- the loop over the two components in `just code-health`: one scan per component for the per-component score;
+  no output processing (`code-health-delta` is a single ai-health call with both paths)
 
 No own script is left: the generator drift check is `just generate` as a pre-commit hook (pre-commit fails when a
 hook changes files), which works since all generators are deterministic (the charger schematic was regenerated
@@ -118,17 +121,18 @@ once with fixed UUIDs and its board relinked; ERC/DRC with schematic parity stay
 
 ### 6. Gate
 
-- Local: `aihealth delta --staged` per component (exit 1 on any degradation; new files must be free of
+- Local: `aihealth delta --staged` over both components (exit 1 on any degradation; new files must be free of
   smells), run by pre-commit (Q14) together with ruff, the suppression check and, for firmware changes,
   `just fw-lint` (clippy with `-D warnings`, a few seconds once the target directory is built).
-- CI: none exists. If added (checkout with `fetch-depth: 0`): `aihealth delta --base "$(git merge-base
-  origin/main HEAD)" --head HEAD` as gate, plus the component scores of merge base and head side by side
+- CI: none exists. If added (checkout with `fetch-depth: 0`): `aihealth delta firmware/louie-fw hardware/scripts
+  --base "$(git merge-base origin/main HEAD)" --head HEAD` as gate, plus the component scores of merge base and head side by side
   (Q6; `aihealth scan` of both revisions), and `aihealth scan` as report.
 - Ratchet: the delta gate is the ratchet (tolerance 0), no baseline file.
 - Suppressions: per file only, sparingly, always as `# aihealth: disable=<smell> -- <reason>` (`//` in Rust).
-  Without the ` -- ` separator ai-health reads the free text as part of the smell name and the suppression
-  silently does nothing. A check in the hook enforces a reason of at least 10 characters with the regex
-  `aihealth:[ \t]*disable=(?![\w, \t]+-- .{10})` (a match is a violation).
+  Since v0.7.0 ai-health reports unknown names itself (`unknown_suppressions`, the finding stays): typos and a
+  reason without the ` -- ` separator. It accepts a valid name without any reason, so the hook still enforces the
+  owner rule "reason of at least 10 characters" with the regex `aihealth:[ \t]*disable=(?![\w, \t]+-- .{10})`
+  (a match is a violation).
 
 Hardware checks (not part of the score), run by pre-commit:
 

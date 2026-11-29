@@ -15,13 +15,6 @@ repos:
         language: system
         pass_filenames: false
 
-      - id: code-health-config
-        name: code health configs share the profile
-        entry: just code-health-config
-        language: system
-        pass_filenames: false
-        files: \.aihealth\.toml$
-
       - id: aihealth-suppression-reason
         name: ai-health suppressions carry a reason (aihealth disable=<smell> -- <reason>)
         entry: 'aihealth:[ \t]*disable=(?![\w, \t]+-- .{10})'
